@@ -124,3 +124,43 @@ button[type='submit']:disabled {
   cursor: not-allowed;
   transform: none;
 }
+
+.result {
+  background-color: #1e1e4a;
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 4px solid #4ade80;
+}
+
+.result-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #4ade80;
+}
+
+.result-content {
+  margin: 0;
+  color: #e5e5e5;
+  font-size: 15px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.result-skeleton {
+  height: 80px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #252560 25%, #2e2e72 50%, #252560 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

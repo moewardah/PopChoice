@@ -1,5 +1,6 @@
-import { useState } from 'react';
 import './App.css';
+import { useState } from 'react';
+import { groq, jina, supabase } from './lib/config';
 
 function App() {
   const [form, setForm] = useState({
@@ -7,6 +8,8 @@ function App() {
     mood: '',
     vibe: '',
   });
+  const [answer, setAnswer] = useState('');
+  const [loading, setLoading] = useState(false);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -14,10 +17,67 @@ function App() {
 
   const isValid = Object.values(form).every((v) => v.trim() !== '');
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!isValid) return;
-    console.log('submitted');
+    setLoading(true);
+    setAnswer('');
+    try {
+      const userInputText = `favorite movie: ${form.favoriteMovie}. mood: ${form.mood}. vibe: ${form.vibe}`;
+      const firstMatch = await findMovie(userInputText);
+      console.log(firstMatch);
+      await generateNaturalResponse(userInputText, firstMatch.description);
+    } catch (error) {
+      console.log('error:', error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function findMovie(userInputText) {
+    const userInputEmbedding = await embedUserInput(userInputText);
+    const result = await searchMovies(userInputEmbedding);
+    return result[0];
+  }
+
+  async function embedUserInput(input) {
+    const response = await jina.embeddings.create({
+      model: import.meta.env.VITE_JINA_MODEL,
+      input,
+    });
+    return response.data[0].embedding;
+  }
+
+  async function searchMovies(inputEmbedding) {
+    const { data, error } = await supabase.rpc('match_movies', {
+      query_embedding: inputEmbedding,
+      match_threshold: 0.4,
+      match_count: 1,
+    });
+    if (error) throw new Error(error.message);
+    return data; // [{ id, description, similarity }]
+  }
+
+  async function generateNaturalResponse(query, match) {
+    const response = await groq.chat.completions.create({
+      model: import.meta.env.VITE_AI_MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: `You are a movie recommendation assistant!
+          The user will describe their favorite movie, current mood, and vibe as a single string.
+          You will also receive a matched recommendation from a database based on their input.
+          The movie has already been chosen: ${match}.
+          Your only job is to present it naturally, briefly explaining why it fits the user's mood and vibe.
+           Be concise. You are not responsible for finding a fit, the match has already been give to you`,
+        },
+        {
+          role: 'user',
+          content: query,
+        },
+      ],
+    });
+    setAnswer(response.choices[0].message.content);
   }
 
   return (
@@ -64,8 +124,21 @@ function App() {
             />
           </div>
 
-          <button type="submit" disabled={!isValid}>Let's Go</button>
+          <button type="submit" disabled={!isValid || loading}>
+            {loading ? 'Finding your movie…' : "Let's Go"}
+          </button>
         </form>
+
+        {(loading || answer) && (
+          <div className="result">
+            <p className="result-label">Your pick</p>
+            {loading ? (
+              <div className="result-skeleton" />
+            ) : (
+              <p className="result-content">{answer}</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
